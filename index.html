@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#0b1026">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 24Q14 28 17 31' stroke='%23a9b0d6' fill='none'/%3E%3Cellipse cx='16' cy='12' rx='10' ry='12' fill='%23ff4d6d'/%3E%3C/svg%3E">
+<title>Balon Patlat</title>
+<style>
+/* VOICE: lunapark gecesi, cocuksu ama derli toplu
+   IDEA: duvarda ucusan balonlar + kamera aynasi
+   PICTURE: tam ekran tuval, menude ufak balon cizimi
+   COLOUR and TYPE: gece laciverti zemin, balon renkleri vurgu; kalin, uzaktan okunur sans
+   LAYOUT: telefonda tek sutun menu, oyunda yatay tam ekran */
+:root{--bg:#0b1026;--card:#141a3a;--line:#283166;--ink:#f6f3ff;--muted:#a9b0d6;--red:#ff4d6d;--yel:#ffd23f}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:var(--bg);color:var(--ink);font-family:"Trebuchet MS",Roboto,"Segoe UI",system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+#v{position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none}
+.ov{position:fixed;inset:0;display:flex;padding:16px;background:radial-gradient(120% 90% at 50% 0%,#1b2459 0%,var(--bg) 62%);overflow-y:auto;z-index:4}
+.ov[hidden]{display:none}
+.panel{width:min(560px,100%);margin:auto;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:22px 20px;box-shadow:0 24px 60px rgba(0,0,0,.45)}
+.top{display:flex;align-items:center;gap:14px}
+.top svg{flex:none;width:58px;height:70px}
+h1{font-size:clamp(32px,8vw,46px);line-height:1.02}
+h2{font-size:30px;margin-bottom:14px;text-align:center}
+.sub{color:var(--muted);font-size:16px;margin:10px 0 14px}
+.row{display:grid;grid-template-columns:92px minmax(0,1fr);align-items:center;gap:10px;margin:10px 0}
+.row>span{font-size:15px;color:var(--muted)}
+.seg{display:flex;gap:6px;background:#0e1330;border:1px solid var(--line);border-radius:14px;padding:4px}
+.seg button{flex:1;min-height:44px;border:0;border-radius:10px;background:transparent;color:var(--ink);font:700 15px/1.1 inherit;cursor:pointer}
+.seg button.on{background:var(--yel);color:#1a1300}
+.go{display:block;width:100%;min-height:56px;margin-top:16px;border:0;border-radius:16px;background:var(--red);color:#fff;font:800 19px/1 inherit;cursor:pointer;box-shadow:0 6px 0 #b8304b}
+.go:active{transform:translateY(3px);box-shadow:0 3px 0 #b8304b}
+.go:disabled{opacity:.7}
+.ghost{display:block;width:100%;min-height:48px;margin-top:12px;border:1px solid var(--line);border-radius:14px;background:transparent;color:var(--ink);font:700 16px/1 inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+.err{margin-top:12px;padding:12px;border-radius:12px;background:#3a1020;color:#ffd0da;font-size:15px}
+.err[hidden]{display:none}
+.how{margin:16px 0 0 20px;color:var(--muted);font-size:15px;line-height:1.5}
+.how li{margin:4px 0}
+.pz{position:fixed;right:12px;bottom:12px;width:48px;height:48px;border-radius:50%;border:1px solid rgba(255,255,255,.35);background:rgba(11,16,38,.6);cursor:pointer;z-index:3;display:grid;place-items:center}
+.pz[hidden]{display:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<video id="v" playsinline muted></video>
+
+<div id="menu" class="ov">
+  <div class="panel">
+    <div class="top">
+      <svg viewBox="0 0 64 76" aria-hidden="true">
+        <path d="M20 44Q16 58 24 75" stroke="#a9b0d6" stroke-width="1.5" fill="none"/>
+        <path d="M44 40Q49 56 40 75" stroke="#a9b0d6" stroke-width="1.5" fill="none"/>
+        <ellipse cx="20" cy="26" rx="15" ry="18" fill="#ff4d6d"/>
+        <ellipse cx="44" cy="22" rx="15" ry="18" fill="#3fa7ff"/>
+        <ellipse cx="15" cy="19" rx="4" ry="6" fill="#fff" opacity=".35"/>
+        <ellipse cx="39" cy="15" rx="4" ry="6" fill="#fff" opacity=".35"/>
+      </svg>
+      <h1>Balon Patlat</h1>
+    </div>
+    <p class="sub">Telefon kamerası sizi görür, duvardaki balonları elinizle patlatırsınız.</p>
+    <div class="row"><span>Mod</span><div class="seg" data-k="mode"><button data-v="solo">Tek oyuncu</button><button data-v="team">İki takım</button></div></div>
+    <div class="row"><span>Kamera</span><div class="seg" data-k="cam"><button data-v="environment">Arka</button><button data-v="user">Ön</button></div></div>
+    <div class="row"><span>Süre</span><div class="seg" data-k="dur"><button data-v="45">45 sn</button><button data-v="60">60 sn</button><button data-v="90">90 sn</button></div></div>
+    <div class="row"><span>Hassasiyet</span><div class="seg" data-k="sens"><button data-v="0">Az</button><button data-v="1">Orta</button><button data-v="2">Çok</button></div></div>
+    <button id="go" class="go">Kamerayı aç ve başla</button>
+    <p id="err" class="err" hidden></p>
+    <ol class="how">
+      <li>Telefonun ekranını projeksiyona yansıt.</li>
+      <li>Telefonu yan çevirip duvarın önüne koy, kamerası size baksın.</li>
+      <li>2–3 metre geri çekilin, BAŞLA balonunun üstünde elinizi sallayın.</li>
+    </ol>
+  </div>
+</div>
+
+<button id="pz" class="pz" hidden aria-label="Duraklat"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><rect x="3" y="2" width="4" height="14" rx="1" fill="#fff"/><rect x="11" y="2" width="4" height="14" rx="1" fill="#fff"/></svg></button>
+
+<div id="pause" class="ov" hidden>
+  <div class="panel">
+    <h2>Oyun durdu</h2>
+    <button id="resume" class="go">Devam et</button>
+    <button id="tomenu" class="ghost">Menüye dön</button>
+  </div>
+</div>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const cv = $('#c'), ctx = cv.getContext('2d');
+const video = $('#v');
+const mk = document.createElement('canvas'), mctx = mk.getContext('2d', {willReadFrequently: true});
+const fx = document.createElement('canvas'), fctx = fx.getContext('2d');
+const menu = $('#menu'), errBox = $('#err'), pz = $('#pz'), pauseOv = $('#pause'), goBtn = $('#go');
+
+// thr: piksel degisim esigi, hit: balonun ne kadari hareketle dolunca patlar
+const SENS = [{thr: 40, hit: 0.22}, {thr: 28, hit: 0.14}, {thr: 18, hit: 0.08}];
+const COLORS = ['#ff4d6d', '#ffd23f', '#3ddc97', '#3fa7ff', '#ff8c42', '#ff7ac6', '#b18cff'];
+const FONT = '"Trebuchet MS", Roboto, "Segoe UI", system-ui, sans-serif';
+
+const opt = {mode: 'solo', cam: 'environment', dur: 60, sens: 1};
+try { Object.assign(opt, JSON.parse(localStorage.getItem('bp_opt') || '{}')); } catch (e) {}
+let best = 0;
+try { best = +localStorage.getItem('bp_best') || 0; } catch (e) {}
+
+let W = 0, H = 0, MW = 160, MH = 90;
+let gray, prev = null, heat, moved, fxImg;
+let state = 'menu', stream = null, raf = 0, lastT = 0, paused = false, wl = null;
+let balloons = [], parts = [], texts = [];
+let score = [0, 0], timeLeft = 0, elapsed = 0, spawnT = 0, side = 0;
+let lobbyT = 0, countT = 0, lastBeep = 0, lastTick = 0, endT = 0, newBest = false;
+let ui = null, light = 128, flash = 0, shake = 0, camReady = false;
+
+// ---------- ekran ----------
+function resize() {
+  const oW = W, oH = H, w = innerWidth, h = innerHeight;
+  const s = Math.min(devicePixelRatio || 1, 1280 / Math.max(w, h));
+  W = cv.width = Math.round(w * s);
+  H = cv.height = Math.round(h * s);
+  MW = 160; MH = Math.max(40, Math.round(MW * H / W));
+  mk.width = fx.width = MW; mk.height = fx.height = MH;
+  const n = MW * MH;
+  gray = new Uint8Array(n); moved = new Uint8Array(n); heat = new Float32Array(n); prev = null;
+  fxImg = fctx.createImageData(MW, MH);
+  if (oW && oH) for (const b of balloons) { b.x0 *= W / oW; b.y *= H / oH; b.r *= H / oH; b.vy *= H / oH; }
+  if (ui) placeUi();
+}
+addEventListener('resize', resize);
+resize();
+
+function full() {
+  const el = document.documentElement;
+  try {
+    const p = el.requestFullscreen ? el.requestFullscreen({navigationUI: 'hide'}) : null;
+    if (p && p.then) p.then(() => { if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); }).catch(() => {});
+  } catch (e) {}
+}
+async function wake() { try { if ('wakeLock' in navigator) wl = await navigator.wakeLock.request('screen'); } catch (e) {} }
+
+// ---------- kamera ----------
+async function startCam() {
+  if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    const e = new Error('insecure'); e.name = 'Insecure'; throw e;
+  }
+  stopCam();
+  const base = {width: {ideal: 960}, height: {ideal: 540}, frameRate: {ideal: 30}};
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({audio: false, video: Object.assign({facingMode: {ideal: opt.cam}}, base)});
+  } catch (e) {
+    if (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) throw e;
+    stream = await navigator.mediaDevices.getUserMedia({audio: false, video: true});
+  }
+  video.srcObject = stream;
+  try { await video.play(); } catch (e) {}
+  prev = null; heat.fill(0);
+}
+function stopCam() { if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; } video.srcObject = null; }
+function camMsg(e) {
+  const n = e && e.name;
+  if (n === 'Insecure') return 'Kamera bu adreste açılamıyor. Oyunu https:// ile başlayan linkten aç.';
+  if (n === 'NotAllowedError' || n === 'SecurityError') return 'Kamera izni verilmedi. Adres çubuğundaki simgeye dokunup kamera iznini aç, sonra tekrar dene.';
+  if (n === 'NotFoundError' || n === 'OverconstrainedError') return 'Kamera bulunamadı. Diğer kamerayı seçip tekrar dene.';
+  if (n === 'NotReadableError') return 'Kamera başka bir uygulamada açık olabilir. O uygulamayı kapatıp tekrar dene.';
+  return 'Kamera açılamadı (' + (n || 'bilinmeyen hata') + ').';
+}
+// goruntuyu tuvali dolduracak sekilde ve ayna gibi ters cizer
+function cover(c, w, h) {
+  const vw = video.videoWidth, vh = video.videoHeight;
+  if (!vw || !vh || video.readyState < 2) return false;
+  const s = Math.max(w / vw, h / vh), dw = vw * s, dh = vh * s;
+  c.save(); c.translate(w, 0); c.scale(-1, 1);
+  c.drawImage(video, (w - dw) / 2, (h - dh) / 2, dw, dh);
+  c.restore();
+  return true;
+}
+
+// ---------- hareket algilama ----------
+function sense() {
+  if (!cover(mctx, MW, MH)) { camReady = false; return false; }
+  camReady = true;
+  const d = mctx.getImageData(0, 0, MW, MH).data, n = MW * MH, thr = SENS[opt.sens].thr;
+  let sum = 0, cnt = 0;
+  for (let i = 0, j = 0; i < n; i++, j += 4) {
+    const g = (d[j] * 77 + d[j + 1] * 150 + d[j + 2] * 29) >> 8;
+    const m = prev && Math.abs(g - prev[i]) > thr ? 1 : 0;
+    moved[i] = m; cnt += m; sum += g; gray[i] = g;
+  }
+  light = sum / n;
+  const first = !prev;
+  if (first) prev = new Uint8Array(n);
+  prev.set(gray);
+  const global = cnt > n * 0.45; // isik degisti ya da telefon oynadi: sayma
+  for (let i = 0; i < n; i++) heat[i] = moved[i] && !global ? 1 : heat[i] * 0.8;
+  return !first && !global;
+}
+function hitAt(x, y, r) {
+  const s = MW / W, cx = x * s, cy = y * (MH / H), rr = r * s;
+  const x0 = Math.max(0, (cx - rr) | 0), x1 = Math.min(MW - 1, Math.ceil(cx + rr));
+  const y0 = Math.max(0, (cy - rr) | 0), y1 = Math.min(MH - 1, Math.ceil(cy + rr));
+  let tot = 0, hit = 0;
+  for (let yy = y0; yy <= y1; yy++) {
+    const dy = yy + 0.5 - cy;
+    for (let xx = x0; xx <= x1; xx++) {
+      const dx = xx + 0.5 - cx;
+      if (dx * dx + dy * dy > rr * rr) continue;
+      tot++; if (heat[yy * MW + xx] > 0.6) hit++;
+    }
+  }
+  return tot ? hit / tot : 0;
+}
+function glow() {
+  const p = fxImg.data, n = MW * MH, team = opt.mode === 'team', half = MW / 2;
+  for (let i = 0, j = 0; i < n; i++, j += 4) {
+    const h = heat[i];
+    if (h < 0.06) { p[j + 3] = 0; continue; }
+    if (!team) { p[j] = 110; p[j + 1] = 235; p[j + 2] = 255; }
+    else if (i % MW < half) { p[j] = 255; p[j + 1] = 84; p[j + 2] = 120; }
+    else { p[j] = 70; p[j + 1] = 165; p[j + 2] = 255; }
+    p[j + 3] = h * 200;
+  }
+  fctx.putImageData(fxImg, 0, 0);
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(fx, 0, 0, W, H); ctx.restore();
+}
+
+// ---------- ses ----------
+let AC = null, master = null;
+function initAudio() {
+  try {
+    if (!AC) { AC = new (window.AudioContext || window.webkitAudioContext)(); master = AC.createGain(); master.gain.value = 0.8; master.connect(AC.destination); }
+    if (AC.state === 'suspended') AC.resume();
+  } catch (e) { AC = null; }
+}
+function tone(f, d, type, v, f2) {
+  if (!AC) return;
+  const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain();
+  o.type = type || 'sine'; o.frequency.setValueAtTime(f, t);
+  if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d);
+  g.gain.setValueAtTime(v || 0.3, t); g.gain.exponentialRampToValueAtTime(0.001, t + d);
+  o.connect(g); g.connect(master); o.start(t); o.stop(t + d + 0.03);
+}
+function noise(d, v, fc) {
+  if (!AC) return;
+  const len = Math.max(1, (AC.sampleRate * d) | 0), buf = AC.createBuffer(1, len, AC.sampleRate), ch = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  const s = AC.createBufferSource(), bp = AC.createBiquadFilter(), g = AC.createGain();
+  s.buffer = buf; bp.type = 'bandpass'; bp.frequency.value = fc; g.gain.value = v;
+  s.connect(bp); bp.connect(g); g.connect(master); s.start();
+}
+const sfx = {
+  pop() { noise(0.07, 0.9, 2400); tone(720, 0.09, 'triangle', 0.25, 180); },
+  gold() { noise(0.06, 0.6, 3200); [1046, 1318, 1568].forEach((f, i) => setTimeout(() => tone(f, 0.13, 'square', 0.12), i * 70)); },
+  bomb() { noise(0.4, 1, 260); tone(150, 0.45, 'sawtooth', 0.3, 38); },
+  beep(f, d) { tone(f, d || 0.15, 'square', 0.15); },
+  tick() { tone(1250, 0.05, 'square', 0.1); },
+  fanfare() { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, 0.25, 'triangle', 0.3), i * 140)); }
+};
+
+// ---------- cizim yardimcilari ----------
+function say(s, x, y, size, col, align) {
+  ctx.font = '800 ' + Math.round(size) + 'px ' + FONT;
+  ctx.textAlign = align || 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+  ctx.lineWidth = Math.max(3, size * 0.14); ctx.strokeStyle = 'rgba(6,9,26,.8)';
+  ctx.strokeText(s, x, y); ctx.fillStyle = col || '#fff'; ctx.fillText(s, x, y);
+}
+function sayFit(s, x, y, size, col) {
+  ctx.font = '800 ' + Math.round(size) + 'px ' + FONT;
+  const w = ctx.measureText(s).width;
+  say(s, x, y, w > W * 0.92 ? size * W * 0.92 / w : size, col);
+}
+function balloonShape(x, y, r, body) {
+  ctx.fillStyle = body;
+  ctx.beginPath(); ctx.moveTo(x, y + r * 1.02); ctx.lineTo(x - r * 0.13, y + r * 1.2); ctx.lineTo(x + r * 0.13, y + r * 1.2); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(x, y, r * 0.9, r * 1.06, 0, 0, 6.283); ctx.fill();
+}
+function shine(x, y, r) {
+  ctx.fillStyle = 'rgba(255,255,255,.38)';
+  ctx.beginPath(); ctx.ellipse(x - r * 0.35, y - r * 0.42, r * 0.16, r * 0.28, -0.5, 0, 6.283); ctx.fill();
+}
+function stringLine(x, y, r, wob) {
+  ctx.strokeStyle = 'rgba(235,235,255,.55)'; ctx.lineWidth = Math.max(1.5, H * 0.003);
+  ctx.beginPath(); ctx.moveTo(x, y + r * 1.18);
+  ctx.quadraticCurveTo(x + wob * r * 0.35, y + r * 1.8, x - r * 0.05, y + r * 2.3); ctx.stroke();
+}
+function drawBalloon(b) {
+  const {x, y, r} = b, bomb = b.type === 'bomb', gold = b.type === 'gold';
+  ctx.save();
+  stringLine(x, y, r, Math.sin(b.age * 3 + b.ph));
+  balloonShape(x, y, r, bomb ? '#22222b' : gold ? '#ffc928' : b.col);
+  if (bomb) {
+    ctx.lineWidth = r * 0.09; ctx.strokeStyle = '#ff3b3b'; ctx.stroke();
+    const q = r * 0.32;
+    ctx.beginPath(); ctx.moveTo(x - q, y - q); ctx.lineTo(x + q, y + q); ctx.moveTo(x + q, y - q); ctx.lineTo(x - q, y + q);
+    ctx.lineWidth = r * 0.14; ctx.lineCap = 'round'; ctx.stroke();
+  }
+  shine(x, y, r);
+  if (gold) {
+    const k = r * 0.28 * (0.75 + 0.25 * Math.sin(b.age * 8)), sx = x + r * 0.45, sy = y - r * 0.6;
+    ctx.fillStyle = '#fffbe0'; ctx.beginPath();
+    ctx.moveTo(sx, sy - k); ctx.quadraticCurveTo(sx, sy, sx + k, sy); ctx.quadraticCurveTo(sx, sy, sx, sy + k);
+    ctx.quadraticCurveTo(sx, sy, sx - k, sy); ctx.quadraticCurveTo(sx, sy, sx, sy - k); ctx.fill();
+  }
+  ctx.restore();
+}
+function burst(x, y, col, n, spd) {
+  for (let k = 0; k < n; k++) {
+    const a = Math.random() * 6.283, s = H * spd * (0.4 + Math.random() * 0.8);
+    parts.push({x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - H * 0.1, t: 0, life: 0.5 + Math.random() * 0.5,
+      col: Array.isArray(col) ? col[k % col.length] : col, sz: H * (0.006 + Math.random() * 0.01)});
+  }
+}
+function drawParts(dt) {
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const p = parts[i]; p.t += dt;
+    if (p.t > p.life) { parts.splice(i, 1); continue; }
+    p.vy += H * 0.9 * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+    ctx.globalAlpha = 1 - p.t / p.life; ctx.fillStyle = p.col;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.sz, 0, 6.283); ctx.fill();
+  }
+  for (let i = texts.length - 1; i >= 0; i--) {
+    const t = texts[i]; t.t += dt;
+    if (t.t > 0.9) { texts.splice(i, 1); continue; }
+    ctx.globalAlpha = 1 - t.t / 0.9;
+    say(t.s, t.x, t.y - t.t * H * 0.12, t.big ? H * 0.16 : H * 0.07, t.col);
+  }
+  ctx.globalAlpha = 1;
+}
+
+// ---------- balonlar ----------
+function spawn(sd) {
+  const r = H * (0.065 + Math.random() * 0.03);
+  let lo = r * 1.2, hi = W - r * 1.2;
+  if (sd === 0) hi = W / 2 - r * 1.2; else if (sd === 1) lo = W / 2 + r * 1.2;
+  const q = Math.random(), type = q < 0.07 ? 'gold' : q < 0.17 ? 'bomb' : 'n';
+  const k = 1 + 0.7 * Math.min(1, elapsed / opt.dur);
+  balloons.push({x0: lo + Math.random() * Math.max(0, hi - lo), x: 0, y: H + r * 1.1, r,
+    vy: -H * (0.15 + Math.random() * 0.1) * k * (type === 'gold' ? 1.4 : 1),
+    ph: Math.random() * 6.3, wf: 1 + Math.random() * 1.3, age: 0, type,
+    col: COLORS[(Math.random() * COLORS.length) | 0]});
+}
+function moveBalloons(dt, live) {
+  const thr = SENS[opt.sens].hit;
+  for (let i = balloons.length - 1; i >= 0; i--) {
+    const b = balloons[i];
+    b.age += dt; b.y += b.vy * dt; b.x = b.x0 + Math.sin(b.age * b.wf + b.ph) * b.r * 0.35;
+    if (live && b.y < H - b.r * 0.3 && hitAt(b.x, b.y, b.r) > thr) { pop(b); balloons.splice(i, 1); continue; }
+    if (b.y < -b.r * 2.4) balloons.splice(i, 1);
+  }
+}
+function pop(b) {
+  const sd = opt.mode === 'team' ? (b.x < W / 2 ? 0 : 1) : 0;
+  let pts = 1, col = b.col;
+  if (b.type === 'gold') { pts = 3; col = ['#ffd23f', '#fff3b0']; sfx.gold(); }
+  else if (b.type === 'bomb') { pts = -3; col = ['#ff3b3b', '#ffb300', '#2b2b33']; sfx.bomb(); flash = 0.45; shake = 0.35; }
+  else sfx.pop();
+  score[sd] = Math.max(0, score[sd] + pts);
+  burst(b.x, b.y, col, 16, 0.55);
+  texts.push({x: b.x, y: b.y, s: pts > 0 ? '+' + pts : '−' + (-pts), col: pts < 0 ? '#ff6b6b' : b.type === 'gold' ? '#ffd23f' : '#fff', t: 0});
+}
+
+// ---------- el ile patlatilan dugme balon (BASLA / TEKRAR) ----------
+function makeUi(label) { ui = {label, charge: 0, t: 0}; placeUi(); }
+function placeUi() {
+  const start = ui.label === 'BAŞLA';
+  ui.x = W / 2; ui.r = H * (start ? 0.13 : 0.11); ui.y = H * (start ? 0.47 : 0.66);
+}
+function stepUi(dt, ok) {
+  const u = ui; u.t += dt;
+  const y = u.y + Math.sin(u.t * 2.2) * H * 0.012, r = u.r;
+  const f = ok ? hitAt(u.x, y, r) : 0;
+  u.charge = f > SENS[opt.sens].hit ? u.charge + dt * 2.8 : Math.max(0, u.charge - dt * 1.2);
+  ctx.save();
+  stringLine(u.x, y, r, Math.sin(u.t * 2));
+  balloonShape(u.x, y, r, u.label === 'BAŞLA' ? '#3ddc97' : '#ffd23f');
+  shine(u.x, y, r);
+  ctx.font = '800 ' + Math.round(r * 0.42) + 'px ' + FONT;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#10142e';
+  ctx.fillText(u.label, u.x, y + r * 0.05);
+  ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.lineWidth = r * 0.08;
+  ctx.beginPath(); ctx.arc(u.x, y, r * 1.28, 0, 6.283); ctx.stroke();
+  if (u.charge > 0) {
+    ctx.strokeStyle = '#fff'; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(u.x, y, r * 1.28, -Math.PI / 2, -Math.PI / 2 + 6.283 * Math.min(1, u.charge)); ctx.stroke();
+  }
+  ctx.restore();
+  if (u.charge >= 1) { burst(u.x, y, COLORS, 26, 0.7); sfx.pop(); ui = null; return true; }
+  return false;
+}
+
+// ---------- oyun akisi ----------
+function startCount() { state = 'count'; countT = 3; lastBeep = 0; balloons = []; score = [0, 0]; timeLeft = opt.dur; ui = null; newBest = false; }
+function endGame() {
+  state = 'end'; endT = 0; timeLeft = 0; ui = null; sfx.fanfare();
+  for (const b of balloons) burst(b.x, b.y, b.type === 'bomb' ? '#ff3b3b' : b.col, 8, 0.4);
+  balloons = [];
+  if (opt.mode === 'solo' && score[0] > best) { best = score[0]; newBest = true; try { localStorage.setItem('bp_best', best); } catch (e) {} }
+}
+function clock() { const m = Math.max(0, Math.ceil(timeLeft)); return Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0'); }
+function hud() {
+  const y = H * 0.08;
+  if (opt.mode === 'team') {
+    say('KIRMIZI ' + score[0], W * 0.03, y, H * 0.06, '#ff6b85', 'left');
+    say('MAVİ ' + score[1], W * 0.97, y, H * 0.06, '#6cbcff', 'right');
+  } else {
+    say('PUAN ' + score[0], W * 0.03, y, H * 0.065, '#fff', 'left');
+    say('REKOR ' + best, W * 0.03, y + H * 0.075, H * 0.04, '#a9b0d6', 'left');
+  }
+  if (state === 'play' || state === 'end') say(clock(), W / 2, y, H * 0.075, state === 'play' && timeLeft <= 5 ? '#ff5a5a' : '#fff');
+}
+function divider() {
+  ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = Math.max(2, H * 0.004); ctx.setLineDash([H * 0.03, H * 0.025]);
+  ctx.beginPath(); ctx.moveTo(W / 2, H * 0.16); ctx.lineTo(W / 2, H); ctx.stroke(); ctx.restore();
+}
+function results() {
+  ctx.globalAlpha = Math.min(1, endT * 2.5);
+  if (opt.mode === 'team') {
+    const r = score[0], b = score[1];
+    sayFit(r > b ? 'KIRMIZI TAKIM KAZANDI!' : b > r ? 'MAVİ TAKIM KAZANDI!' : 'BERABERE!', W / 2, H * 0.27, H * 0.1, r > b ? '#ff6b85' : b > r ? '#6cbcff' : '#ffd23f');
+    say(r + ' – ' + b, W / 2, H * 0.42, H * 0.09);
+  } else {
+    sayFit('SÜRE BİTTİ', W / 2, H * 0.22, H * 0.075, '#a9b0d6');
+    say(score[0] + ' PUAN', W / 2, H * 0.36, H * 0.13);
+    if (newBest) say('YENİ REKOR!', W / 2, H * 0.49, H * 0.065, '#ffd23f');
+  }
+  ctx.globalAlpha = 1;
+}
+function step(dt, ok) {
+  if (state === 'lobby') {
+    lobbyT += dt;
+    if (opt.mode === 'team') { say('KIRMIZI TAKIM', W * 0.25, H * 0.1, H * 0.055, '#ff6b85'); say('MAVİ TAKIM', W * 0.75, H * 0.1, H * 0.055, '#6cbcff'); }
+    if (!camReady) { sayFit('Kamera açılıyor…', W / 2, H * 0.5, H * 0.07); return; }
+    const w = 6 - lobbyT;
+    if (w > 0) {
+      say(String(Math.ceil(w)), W / 2, H * 0.42, H * 0.22);
+      sayFit('Telefonu yerleştir, 2–3 metre geri çekilin', W / 2, H * 0.7, H * 0.06);
+    } else {
+      if (!ui) makeUi('BAŞLA');
+      if (stepUi(dt, ok)) startCount();
+      else sayFit('Elinizi BAŞLA balonunun üstünde sallayın', W / 2, H * 0.86, H * 0.055);
+    }
+  } else if (state === 'count') {
+    countT -= dt;
+    const n = Math.ceil(countT);
+    if (n !== lastBeep && n > 0) { lastBeep = n; sfx.beep(523); }
+    if (countT > 0) say(String(n), W / 2, H * 0.5, H * 0.3, '#ffd23f');
+    else {
+      state = 'play'; timeLeft = opt.dur; elapsed = 0; spawnT = 0.2; lastTick = 0; side = 0;
+      sfx.beep(1046, 0.3); texts.push({x: W / 2, y: H * 0.5, s: 'BAŞLA!', col: '#3ddc97', t: 0, big: true});
+    }
+    hud();
+  } else if (state === 'play') {
+    timeLeft -= dt; elapsed += dt; spawnT -= dt;
+    if (spawnT <= 0) {
+      const k = Math.min(1, elapsed / opt.dur);
+      spawnT = (0.85 - 0.43 * k) * (opt.mode === 'team' ? 0.62 : 1);
+      if (balloons.length < 14) { if (opt.mode === 'team') { spawn(side); side ^= 1; } else spawn(-1); }
+    }
+    moveBalloons(dt, ok);
+    balloons.forEach(drawBalloon);
+    const s = Math.ceil(timeLeft);
+    if (timeLeft <= 5 && s > 0 && s !== lastTick) { lastTick = s; sfx.tick(); }
+    hud();
+    if (timeLeft <= 0) endGame();
+  } else if (state === 'end') {
+    endT += dt;
+    moveBalloons(dt, false); balloons.forEach(drawBalloon);
+    results(); hud();
+    if (endT > 2.5) {
+      if (!ui) makeUi('TEKRAR');
+      if (stepUi(dt, ok)) startCount();
+      else sayFit('Tekrar: elinizi balonun üstünde sallayın · Menü: telefondaki duraklat tuşu', W / 2, H * 0.93, H * 0.04, '#a9b0d6');
+    }
+  }
+}
+function frame(t) {
+  raf = requestAnimationFrame(frame);
+  const dt = Math.min(0.05, Math.max(0, (t - (lastT || t)) / 1000)); lastT = t;
+  if (paused) return;
+  const ok = sense();
+  ctx.save();
+  if (shake > 0) { shake -= dt; const m = H * 0.04 * Math.max(0, shake); ctx.translate((Math.random() - 0.5) * m, (Math.random() - 0.5) * m); }
+  ctx.fillStyle = '#0b1026'; ctx.fillRect(-40, -40, W + 80, H + 80);
+  ctx.globalAlpha = 0.4; cover(ctx, W, H); ctx.globalAlpha = 1;
+  glow();
+  if (opt.mode === 'team') divider();
+  step(dt, ok);
+  drawParts(dt);
+  if (camReady && light < 28 && state !== 'play') sayFit('Oda çok karanlık: arkanızda küçük bir lamba açın ki kamera sizi görsün', W / 2, H * 0.97, H * 0.036, '#ffd23f');
+  ctx.restore();
+  if (flash > 0) { flash -= dt; ctx.fillStyle = 'rgba(255,40,60,' + (Math.max(0, flash) * 0.6) + ')'; ctx.fillRect(0, 0, W, H); }
+}
+
+// ---------- menu ----------
+document.querySelectorAll('.seg').forEach(seg => {
+  const k = seg.dataset.k, btns = seg.querySelectorAll('button');
+  btns.forEach(b => {
+    b.classList.toggle('on', String(opt[k]) === b.dataset.v);
+    b.addEventListener('click', () => {
+      btns.forEach(x => x.classList.toggle('on', x === b));
+      opt[k] = k === 'dur' || k === 'sens' ? +b.dataset.v : b.dataset.v;
+      try { localStorage.setItem('bp_opt', JSON.stringify(opt)); } catch (e) {}
+    });
+  });
+});
+goBtn.addEventListener('click', async () => {
+  errBox.hidden = true;
+  initAudio(); full();
+  goBtn.disabled = true; goBtn.textContent = 'Kamera açılıyor…';
+  try {
+    await startCam();
+    menu.hidden = true; pz.hidden = false;
+    resize();
+    state = 'lobby'; lobbyT = 0; ui = null; balloons = []; parts = []; texts = []; score = [0, 0];
+    wake();
+    if (!raf) { lastT = 0; raf = requestAnimationFrame(frame); }
+  } catch (e) {
+    errBox.textContent = camMsg(e); errBox.hidden = false;
+  }
+  goBtn.disabled = false; goBtn.textContent = 'Kamerayı aç ve başla';
+});
+function toMenu() {
+  paused = false; pauseOv.hidden = true; pz.hidden = true; menu.hidden = false;
+  state = 'menu'; cancelAnimationFrame(raf); raf = 0; stopCam(); ui = null; balloons = [];
+  try { if (wl) wl.release(); } catch (e) {}
+  wl = null; ctx.clearRect(0, 0, W, H);
+}
+pz.addEventListener('click', () => { paused = true; pauseOv.hidden = false; });
+$('#resume').addEventListener('click', () => { paused = false; pauseOv.hidden = true; lastT = 0; initAudio(); });
+$('#tomenu').addEventListener('click', toMenu);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible' || state === 'menu') return;
+  wake();
+  const tr = stream && stream.getVideoTracks()[0];
+  if (!tr || tr.readyState === 'ended') startCam().catch(e => { toMenu(); errBox.textContent = camMsg(e); errBox.hidden = false; });
+});
+
+// test icin kucuk kanca
+window.BP = {
+  get state() { return state; }, get score() { return score.slice(); }, get balloons() { return balloons.length; },
+  get light() { return light; }, get size() { return [W, H, MW, MH]; }, get ui() { return ui ? ui.label : null; },
+  skipLobby() { lobbyT = 99; }, pressUi() { if (ui) ui.charge = 1; }, finish() { if (state === 'play') timeLeft = 0.01; }
+};
+}
+</script>
+</body>
+</html>
